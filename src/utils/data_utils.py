@@ -44,6 +44,7 @@ def fetch_stock_data(stocks: List[str], socketio, symbol_map: Dict, test = False
         progress = int((i / total_stocks) * 100)
         if not test:
             socketio.emit('progress_update', {'progress': progress})
+            socketio.sleep(0)
     
     return stock_data
 

@@ -1,4 +1,7 @@
-from flask import Flask,send_from_directory 
+import eventlet
+eventlet.monkey_patch()
+
+from flask import Flask,send_from_directory
 from flask_socketio import SocketIO
 from src.config import Config
 from src.routes import routes
