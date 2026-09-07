@@ -49,6 +49,21 @@ def ensure_schema(connection: sqlite3.Connection) -> None:
             adjVolume REAL, divCash REAL, splitFactor REAL, Symbol TEXT NOT NULL
         )"""
     )
+    timestamp_rows = connection.execute(
+        "SELECT 1 FROM daily_tick WHERE date LIKE '%T%' LIMIT 1"
+    ).fetchone()
+    if timestamp_rows:
+        # This is a daily-price table. Legacy imports used YYYY-MM-DD while
+        # Tiingo may return a full ISO timestamp. Collapse any same-day forms
+        # before normalizing so the natural key remains unambiguous.
+        connection.execute(
+            """DELETE FROM daily_tick
+               WHERE rowid NOT IN (
+                   SELECT MAX(rowid) FROM daily_tick
+                   GROUP BY Symbol, date(date)
+               )"""
+        )
+        connection.execute("UPDATE daily_tick SET date = date(date)")
     unique_index = connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type='index' "
         "AND name='ux_daily_tick_symbol_date'"
@@ -124,9 +139,9 @@ def download_prices(
     if missing:
         raise ValueError(f"Tiingo response for {symbol} is missing {sorted(missing)}")
     frame["Symbol"] = symbol
-    frame["date"] = pd.to_datetime(frame["date"], utc=True).dt.strftime(
-        "%Y-%m-%dT%H:%M:%S.000Z"
-    )
+    frame["date"] = pd.to_datetime(
+        frame["date"], format="mixed", utc=True
+    ).dt.strftime("%Y-%m-%d")
     return frame[list(PRICE_COLUMNS)]
 
 
@@ -183,7 +198,9 @@ def chart_data(
     )
     if frame.empty:
         return frame
-    frame["date"] = pd.to_datetime(frame["date"], utc=True).dt.tz_localize(None)
+    frame["date"] = pd.to_datetime(
+        frame["date"], format="mixed", utc=True
+    ).dt.tz_localize(None)
     return frame.iloc[::-1].set_index("date")
 
 

@@ -151,3 +151,21 @@ def test_chart_data_uses_adjusted_prices(tmp_path):
 
     assert frame['Close'].tolist() == [50.0]
     assert frame.index.name == 'date'
+
+
+def test_database_normalizes_mixed_daily_date_formats(tmp_path):
+    path = tmp_path / 'prices.sqlite3'
+    with connect_database(path) as connection:
+        upsert_prices(
+            connection,
+            price_frame(date='2026-08-10T00:00:00.000Z', close=50),
+        )
+
+    with connect_database(path) as connection:
+        stored = connection.execute(
+            "SELECT date FROM daily_tick WHERE Symbol='WOOD'"
+        ).fetchone()[0]
+        frame = chart_data(connection, 'WOOD', 156)
+
+    assert stored == '2026-08-10'
+    assert frame.index.tolist() == [pd.Timestamp('2026-08-10')]
