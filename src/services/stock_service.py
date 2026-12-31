@@ -108,6 +108,13 @@ class StockService:
 
     def calculate_emas(self, df: pd.DataFrame) -> pd.DataFrame:
         """Calculate EMA indicators for stock data"""
+        # Missing provider rows must not become null/zero candles in the UI.
+        prices = df[['Open', 'High', 'Low', 'Close']].apply(
+            pd.to_numeric, errors='coerce'
+        )
+        valid = ((prices > 0) & (prices < float('inf'))).all(axis=1)
+        df = df.loc[valid].copy()
+        df[prices.columns] = prices.loc[valid]
         for period in Config.EMA_PERIODS:
             df[f'EMA_{period}'] = df['Close'].ewm(span=period, adjust=False).mean()
         return df

@@ -6,6 +6,23 @@ from src.config import Config
 from src.services.stock_service import StockService
 
 
+def test_missing_price_rows_do_not_generate_zero_candles_or_affect_emas():
+    import json
+
+    prices = [100.0, None, 0.0, float('inf'), 110.0]
+    frame = pd.DataFrame({
+        'Date': pd.date_range('2026-11-23', periods=5),
+        **{column: prices for column in ('Open', 'High', 'Low', 'Close')},
+    })
+    service = StockService({})
+    result = service.calculate_emas(frame)
+    assert result['Close'].tolist() == [100.0, 110.0]
+    expected = pd.Series([100.0, 110.0]).ewm(span=6, adjust=False).mean()
+    assert result['EMA_6'].tolist() == expected.tolist()
+    plot = json.loads(service.generate_plot('TEST', result, pd.DataFrame()))
+    assert plot['data'][0]['close'] == [100.0, 110.0]
+
+
 def _write_cached_price(data_folder, last_date):
     cache_folder = data_folder / 'SPY'
     cache_folder.mkdir()

@@ -104,6 +104,14 @@
         return `https://stocknear.com/stocks/${encodeURIComponent(symbol)}`;
       }
 
+      function chartPrice(value) {
+        if (value == null || typeof value === 'boolean' || String(value).trim() === '') {
+          return NaN;
+        }
+        const price = Number(value);
+        return Number.isFinite(price) && price > 0 ? price : NaN;
+      }
+
       function renderStockChart(container, plotData, options = {}) {
         const { showTimeScale = false, height = 260 } = options;
         const candlesticks = plotData.data.find((trace) => trace.type === 'candlestick');
@@ -148,11 +156,13 @@
         });
         candleSeries.setData(candlesticks.x.map((time, index) => ({
           time: normalizeChartTime(time),
-          open: Number(candlesticks.open[index]),
-          high: Number(candlesticks.high[index]),
-          low: Number(candlesticks.low[index]),
-          close: Number(candlesticks.close[index])
-        })));
+          open: chartPrice(candlesticks.open[index]),
+          high: chartPrice(candlesticks.high[index]),
+          low: chartPrice(candlesticks.low[index]),
+          close: chartPrice(candlesticks.close[index])
+        })).filter((point) =>
+          [point.open, point.high, point.low, point.close].every(Number.isFinite)
+        ));
 
         const emaColors = ['#ef4444', '#f59e0b', '#7c3aed'];
         plotData.data
@@ -166,7 +176,7 @@
             });
             lineSeries.setData(trace.x.map((time, index) => ({
               time: normalizeChartTime(time),
-              value: Number(trace.y[index])
+              value: chartPrice(trace.y[index])
             })).filter((point) => Number.isFinite(point.value)));
           });
 
